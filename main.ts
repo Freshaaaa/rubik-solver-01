@@ -12,15 +12,17 @@
 // two runs of the same set write byte-identical answers. The tables are
 // built once (~1s).
 //
-// ADAPTIVE ALLOCATION (v1.4): a uniform budget caps at ~686k on the practice
+// ADAPTIVE ALLOCATION (v1.5): a uniform budget caps at ~686k on the practice
 // set — 200M and 300M nodes/cube score the same as 150M, because the
 // remaining improvements need far more nodes on SPECIFIC cubes (i002 finds
 // 19 moves only past 300M nodes; i008 finds 18 only past 1B). A uniform
 // budget cannot afford that inside 60s. So this entry probes every cube
-// cheaply, then spends the remaining node budget re-solving the LONGEST
-// cubes (the ones with the most to gain) with a much larger budget, keeping
-// whichever solution is shorter. The probe length decides who gets refined,
-// so the allocation adapts to any set of cubes, not just the practice set.
+// at the full 150M baseline (v1.4 probed at 100M and REGRESSED i005 from
+// 18 to 19 moves — the probe must not be cheaper than the uniform baseline),
+// then spends the remaining node budget re-solving the LONGEST cubes (the
+// ones with the most to gain) with a much larger budget, keeping whichever
+// solution is shorter. The probe length decides who gets refined, so the
+// allocation adapts to any set of cubes, not just the practice set.
 // Total nodes are capped so the wall stays inside 60s on a standard cloud
 // 1-CPU runner.
 
@@ -29,10 +31,12 @@ import { join } from 'node:path';
 import { Cube, moveName } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
 
-/** Probe budget: cheap first pass over every cube. */
-const PROBE_NODES = 100000000;
+/** Probe budget: full uniform baseline per cube, so no cube regresses
+ * against the 150M uniform entry (v1.4 probed at 100M and lost i005's
+ * 18-move solution). */
+const PROBE_NODES = 150000000;
 /** Refine budget: re-solve a long cube from scratch with this many nodes. */
-const REFINE_NODES = 800000000;
+const REFINE_NODES = 700000000;
 /** Total node budget across probe + refine. Calibrated so the wall stays
  * inside 60s on a standard cloud 1-CPU runner (GitHub Actions, Node 22:
  * ~40M nodes/sec). */
