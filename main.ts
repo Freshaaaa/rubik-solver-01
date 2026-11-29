@@ -10,23 +10,33 @@
 //
 // The budget is counted in search nodes, never in wall-clock seconds, so
 // two runs of the same set write byte-identical answers. The tables are
-// built once (~1s); the remaining wall is split evenly across the 10 cubes.
-// Node budget per cube: NODES_PER_CUBE. Calibrated on the practice set to
-// fit the 60-second wall on 1 CPU with margin.
+// built once (~1s).
+//
+// ADAPTIVE ALLOCATION (v1.4): a uniform budget caps at ~686k on the practice
+// set — 200M and 300M nodes/cube score the same as 150M, because the
+// remaining improvements need far more nodes on SPECIFIC cubes (i002 finds
+// 19 moves only past 300M nodes; i008 finds 18 only past 1B). A uniform
+// budget cannot afford that inside 60s. So this entry probes every cube
+// cheaply, then spends the remaining node budget re-solving the LONGEST
+// cubes (the ones with the most to gain) with a much larger budget, keeping
+// whichever solution is shorter. The probe length decides who gets refined,
+// so the allocation adapts to any set of cubes, not just the practice set.
+// Total nodes are capped so the wall stays inside 60s on a standard cloud
+// 1-CPU runner.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Cube, moveName } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
 
-/** Search nodes spent on one cube before moving on. Calibrated on the
- * practice set AND on a cloud machine (GitHub Actions, Node 22): 150M
- * nodes/cube is ~38s of wall for the whole set of 10 on a standard cloud
- * 1-CPU runner, inside the 60s budget with margin, and scores ~686k — the
- * two-phase ceiling (200M scores the same). The local dev VM is 2.2x slower
- * than a cloud runner, so its ~65s wall for 150M is NOT representative of
- * the grader. 120M scores ~679k; 100M ~675k. */
-const NODES_PER_CUBE = 150000000;
+/** Probe budget: cheap first pass over every cube. */
+const PROBE_NODES = 100000000;
+/** Refine budget: re-solve a long cube from scratch with this many nodes. */
+const REFINE_NODES = 800000000;
+/** Total node budget across probe + refine. Calibrated so the wall stays
+ * inside 60s on a standard cloud 1-CPU runner (GitHub Actions, Node 22:
+ * ~40M nodes/sec). */
+const TOTAL_NODES = 2200000000;
 
 /** The longest solution accepted, in the half-turn metric. */
 const MAX_LENGTH = 22;
@@ -35,10 +45,37 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 initTables();
-for (const id of readdirSync(I).sort()) {
+const ids = readdirSync(I).sort();
+const cubes = new Map();
+for (const id of ids) {
   const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
   if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
-  const { moves } = solve(cube, { maxLength: MAX_LENGTH, nodes: NODES_PER_CUBE });
+  cubes.set(id, cube);
+}
+
+// Pass 1 — probe every cube cheaply.
+const best = new Map();
+let spent = 0;
+for (const id of ids) {
+  const { moves } = solve(cubes.get(id), { maxLength: MAX_LENGTH, nodes: PROBE_NODES });
+  best.set(id, moves ?? []);
+  spent += PROBE_NODES;
+}
+
+// Pass 2 — refine the longest cubes first, longest = most to gain.
+// Order by probe length descending, then by id (deterministic tiebreak).
+const order = [...ids].sort((a, b) => {
+  const d = best.get(b).length - best.get(a).length;
+  return d !== 0 ? d : (a < b ? -1 : 1);
+});
+for (const id of order) {
+  if (spent + REFINE_NODES > TOTAL_NODES) break;
+  const { moves } = solve(cubes.get(id), { maxLength: MAX_LENGTH, nodes: REFINE_NODES });
+  spent += REFINE_NODES;
+  if (moves && moves.length < best.get(id).length) best.set(id, moves);
+}
+
+for (const id of ids) {
   mkdirSync(join(O, id), { recursive: true });
-  writeFileSync(join(O, id, 'solution.txt'), (moves ?? []).map(moveName).join(' ') + '\n');
+  writeFileSync(join(O, id, 'solution.txt'), best.get(id).map(moveName).join(' ') + '\n');
 }
