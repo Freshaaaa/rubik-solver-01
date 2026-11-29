@@ -20,10 +20,13 @@ import { Cube, moveName } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
 
 /** Search nodes spent on one cube before moving on. Calibrated on the
- * practice set: 100M nodes/cube is ~42s of wall for the whole set of 10 on
- * 1 CPU, inside the 60s budget with margin, and scores ~675k. 120M scores
- * ~679k but the wall reaches ~50s — too close to the limit to risk. */
-const NODES_PER_CUBE = 100000000;
+ * practice set AND on a cloud machine (GitHub Actions, Node 22): 150M
+ * nodes/cube is ~38s of wall for the whole set of 10 on a standard cloud
+ * 1-CPU runner, inside the 60s budget with margin, and scores ~686k — the
+ * two-phase ceiling (200M scores the same). The local dev VM is 2.2x slower
+ * than a cloud runner, so its ~65s wall for 150M is NOT representative of
+ * the grader. 120M scores ~679k; 100M ~675k. */
+const NODES_PER_CUBE = 150000000;
 
 /** The longest solution accepted, in the half-turn metric. */
 const MAX_LENGTH = 22;

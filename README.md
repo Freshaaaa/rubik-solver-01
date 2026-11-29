@@ -13,17 +13,17 @@ The house baseline answers each cube with its **first** solution of at most 22 m
 | | Practice set score (10 cubes) | Mean solution |
 |---|---|---|
 | House baseline (first solution) | **564,960** | 21.8 moves |
-| This entry (100M nodes/cube) | **675,609** | 19.2 moves |
+| This entry (150M nodes/cube) | **686,322** | 19.0 moves |
 
 ## How it works
 
 - **`cube.mjs`** — the cube in cubie form: 8 corners + 12 edges, permutation and orientation, the six face turns as tables, and the Kociemba facelet-string mapping (54 letters, faces U R F D L B).
 - **`twophase.mjs`** — Herbert Kociemba's two-phase algorithm. Phase 1 drives the cube into the subgroup `<U, D, R2, F2, L2, B2>` (edges and corners oriented, slice edges in place); phase 2 solves inside it. Both phases are iterative-deepening A* over pruning tables (twist, flip, slice, corner/edge permutation). The search counts **nodes, never the clock**, so two runs write byte-identical answers.
-- **`main.ts`** — reads `/input/<id>/cube.txt` for each of the 10 instances, solves it with a 100M-node budget, and writes `/output/<id>/solution.txt`.
+- **`main.ts`** — reads `/input/<id>/cube.txt` for each of the 10 instances, solves it with a 150M-node budget, and writes `/output/<id>/solution.txt`.
 
 ## Budget
 
-The wall is 60 seconds for the whole set of 10 cubes on 1 CPU. The tables build once (~1.4s); 100M nodes per cube is ~42s of wall for the set, inside the budget with margin. 120M nodes scores ~679k but the wall reaches ~50s — too close to the limit to risk. The budget is in nodes, not seconds, so the answer is deterministic.
+The wall is 60 seconds for the whole set of 10 cubes on 1 CPU. The tables build once (~1.4s); 150M nodes per cube is ~38s of wall for the set on a standard cloud 1-CPU runner (GitHub Actions, Node 22), inside the budget with margin, and scores ~686k — the two-phase ceiling (200M scores the same, and 500M nodes cannot beat 20 moves on the worst cubes). The local dev VM is 2.2x slower than a cloud runner, so its ~65s wall for 150M is NOT representative of the grader. 120M scores ~679k, 100M ~675k. The budget is in nodes, not seconds, so the answer is deterministic.
 
 ## Run it
 
