@@ -335,17 +335,9 @@ export function solve(cube, { maxLength = 22, nodes = Infinity } = {}) {
   let stop = false;
 
   // dist1/dist2 as inline max of the two pruning tables; a ternary beats
-  // Math.max here because this runs once per search node.
-  const dist1 = (flip, twist, slice) => {
-    const a = sliceFlipT[N_SLICE * flip + slice];
-    const b = sliceTwistT[N_SLICE * twist + slice];
-    return a > b ? a : b;
-  };
-  const dist2 = (urtodf, urftodlf, frtobr, parity) => {
-    const a = sliceURtoDFParityT[(N_SLICE2 * urtodf + frtobr) * 2 + parity];
-    const b = sliceURFtoDLFParityT[(N_SLICE2 * urftodlf + frtobr) * 2 + parity];
-    return a > b ? a : b;
-  };
+  // Math.max here because this runs once per search node. They are inlined
+  // at every call site (not called as functions) so the hot loop pays no
+  // call overhead at all.
 
   function phase2(depth, togo, urtodf, urftodlf, frtobr, parity, last) {
     if (++spent > nodes) {
@@ -353,7 +345,10 @@ export function solve(cube, { maxLength = 22, nodes = Infinity } = {}) {
       return false;
     }
     // One dist2 per node, not two: the togo===0 case is the same value.
-    const d = dist2(urtodf, urftodlf, frtobr, parity);
+    // Inlined (no function call) — this is the hottest line in the search.
+    const _a2 = sliceURtoDFParityT[(N_SLICE2 * urtodf + frtobr) * 2 + parity];
+    const _b2 = sliceURFtoDLFParityT[(N_SLICE2 * urftodlf + frtobr) * 2 + parity];
+    const d = _a2 > _b2 ? _a2 : _b2;
     if (togo === 0) return d === 0;
     if (d > togo) return false;
     const next = next2[last];
@@ -382,7 +377,9 @@ export function solve(cube, { maxLength = 22, nodes = Infinity } = {}) {
     }
     const urtodf = mergeT[urtoul * 336 + ubtodf];
     const last = d1 === 0 ? 6 : (path[d1 - 1] / 3) | 0;
-    const d2min = dist2(urtodf, urftodlf, frtobr, parity);
+    const _a2 = sliceURtoDFParityT[(N_SLICE2 * urtodf + frtobr) * 2 + parity];
+    const _b2 = sliceURFtoDLFParityT[(N_SLICE2 * urftodlf + frtobr) * 2 + parity];
+    const d2min = _a2 > _b2 ? _a2 : _b2;
     for (let d2 = d2min; d1 + d2 < bestLen; d2++) {
       if (phase2(d1, d2, urtodf, urftodlf, frtobr, parity, last)) {
         best = Array.from(path.subarray(0, d1 + d2));
@@ -399,10 +396,15 @@ export function solve(cube, { maxLength = 22, nodes = Infinity } = {}) {
       return;
     }
     if (togo === 0) {
-      if (dist1(flip, twist, slice) === 0 && (depth === 0 || !inMoves2[path[depth - 1]])) startPhase2(depth);
+      const _a1 = sliceFlipT[N_SLICE * flip + slice];
+      const _b1 = sliceTwistT[N_SLICE * twist + slice];
+      if ((_a1 > _b1 ? _a1 : _b1) === 0 && (depth === 0 || !inMoves2[path[depth - 1]])) startPhase2(depth);
       return;
     }
-    if (dist1(flip, twist, slice) > togo) return;
+    // dist1 inlined — the hottest line in phase 1.
+    const _a1 = sliceFlipT[N_SLICE * flip + slice];
+    const _b1 = sliceTwistT[N_SLICE * twist + slice];
+    if ((_a1 > _b1 ? _a1 : _b1) > togo) return;
     const next = next1[last];
     for (let k = 0; k < next.length; k++) {
       const m = next[k];
