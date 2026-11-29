@@ -100,8 +100,11 @@ export class Cube {
     return this;
   }
 
-  /** Applies move number m (face*3 + power: 0 quarter, 1 half, 2 counter-quarter). */
+  /** Applies move number m (face*3 + power: 0 quarter, 1 half, 2 counter-quarter).
+   * Throws on an out-of-range move so a bad caller fails loudly instead of
+   * silently scrambling the cube. */
   turn(m) {
+    if (m < 0 || m > 17 || (m | 0) !== m) throw new RangeError('move out of range: ' + m);
     const face = TURNS[(m / 3) | 0];
     for (let k = 0; k <= m % 3; k++) this.cornerMultiply(face).edgeMultiply(face);
     return this;
